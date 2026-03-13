@@ -55,7 +55,7 @@ executions {
         responseContentType = 'application/json'
         message             = toJson([
             plugin  : 'downloadSelectedArtifactsAsZip',
-            version : '2.0.0',
+            version : '1.0.0',
             endpoint: 'POST /artifactory/api/plugins/execute/downloadSelectedArtifactsAsZip',
             info    : 'GET  /artifactory/api/plugins/execute/downloadSelectedArtifactsAsZipInfo',
             body    : '{ "files": [ { "pattern": "<repoKey>/<path>" }, ... ] }'
