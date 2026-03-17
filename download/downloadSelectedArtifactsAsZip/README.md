@@ -7,21 +7,110 @@ Bundle artifacts scattered across repos/versions into a single ZIP. Clients POST
 1. **Cross-repo bundling** – Mix and match repository keys, folders, and versions in one request.
 2. **Path normalization** – ZIP entries start at `MVS/` or `HFS/`, mirroring mainframe datasets while hiding repo/version prefixes.
 3. **Partial success reporting** – `206 Partial Content` + `X-Bundle-Missing` header lists unresolved patterns.
-4. **Dual delivery mode** – Streams through the servlet response when available, otherwise falls back to in-memory ZIP via the plugin bindings.
+4. **In-memory ZIP delivery** – Builds the archive in-memory and returns it via the plugin bindings.
 
 ## Installation
 
-1. Copy the plugin folder into Artifactory:
-   - Artifactory 7.x: `$JFROG_HOME/artifactory/var/etc/artifactory/plugins/downloadSelectedArtifactsAsZip/`
-   - Artifactory 6.x: `$ARTIFACTORY_HOME/etc/plugins/downloadSelectedArtifactsAsZip/`
-2. Reload without restarting:
-   ```bash
-   curl -u admin:password -X POST "https://<host>/artifactory/api/plugins/reload"
-   ```
-3. Verify the info endpoint:
-   ```bash
-   curl -u admin:password "https://<host>/artifactory/api/plugins/execute/downloadSelectedArtifactsAsZipInfo"
-   ```
+### Plugin paths
+
+| Artifactory version | Plugins directory |
+| --- | --- |
+| 7.x (default layout) | `$JFROG_HOME/artifactory/var/etc/artifactory/plugins/` |
+| 6.x | `$ARTIFACTORY_HOME/etc/plugins/` |
+
+Place **only** `downloadSelectedArtifactsAsZip.groovy` in the plugins directory (no sub-folder required at runtime).
+
+---
+
+### 1 – Bare-metal / VM (Linux)
+
+```bash
+cp downloadSelectedArtifactsAsZip.groovy \
+   $JFROG_HOME/artifactory/var/etc/artifactory/plugins/
+
+curl -u admin:password -X POST \
+     "https://<host>/artifactory/api/plugins/reload"
+```
+
+---
+
+### 2 – Docker (standalone container)
+
+```bash
+docker cp downloadSelectedArtifactsAsZip.groovy \
+    <container_name_or_id>:/opt/jfrog/artifactory/var/etc/artifactory/plugins/
+
+docker exec <container_name_or_id> \
+    curl -s -u admin:password -X POST \
+    "http://localhost:8082/artifactory/api/plugins/reload"
+```
+
+---
+
+### 3 – Docker Compose
+
+```bash
+docker compose cp downloadSelectedArtifactsAsZip.groovy \
+    artifactory:/opt/jfrog/artifactory/var/etc/artifactory/plugins/
+
+docker compose exec artifactory \
+    curl -s -u admin:password -X POST \
+    "http://localhost:8082/artifactory/api/plugins/reload"
+```
+
+---
+
+### 4 – Kubernetes (Helm chart deployment)
+
+Replace `jfrog-platform` with your namespace and `jfrog-platform-artifactory-0` with your pod name as needed.
+
+```bash
+kubectl cp downloadSelectedArtifactsAsZip.groovy \
+    jfrog-platform/jfrog-platform-artifactory-0:/opt/jfrog/artifactory/var/etc/artifactory/plugins/ \
+    -c artifactory
+
+kubectl exec -n jfrog-platform jfrog-platform-artifactory-0 -c artifactory -- \
+    curl -s -u admin:password -X POST \
+    "http://localhost:8082/artifactory/api/plugins/reload"
+```
+
+To find your pod name and namespace:
+```bash
+kubectl get pods -A | grep artifactory
+```
+
+---
+
+### 5 – Artifactory as a Windows service
+
+```powershell
+Copy-Item downloadSelectedArtifactsAsZip.groovy `
+    -Destination "$env:JFROG_HOME\artifactory\var\etc\artifactory\plugins\"
+
+Invoke-RestMethod -Method POST `
+    -Uri "https://<host>/artifactory/api/plugins/reload" `
+    -Credential (Get-Credential)
+```
+
+---
+
+### Verify the plugin loaded
+
+```bash
+curl -u admin:password \
+     "https://<host>/artifactory/api/plugins/execute/downloadSelectedArtifactsAsZipInfo"
+```
+
+Expected response:
+```json
+{
+  "plugin": "downloadSelectedArtifactsAsZip",
+  "version": "1.0.0",
+  "endpoint": "POST /artifactory/api/plugins/execute/downloadSelectedArtifactsAsZip",
+  "info": "GET  /artifactory/api/plugins/execute/downloadSelectedArtifactsAsZipInfo",
+  "body": "{ \"files\": [ { \"pattern\": \"<repoKey>/<path>\" }, ... ] }"
+}
+```
 
 ## Usage
 
@@ -67,7 +156,3 @@ Invoke-BundleDownload.ps1 `
     -Patterns "zos-repo/lv1-release-1/MVS/JCL/JMON","zos-repo/lv1-release-1/HFS/USS/bharat.text" `
     -OutputFile "bundle.zip"
 ```
-
-## Tests
-
-An always-fail Spock test placeholder is provided in `test/DownloadSelectedArtifactsAsZipTest.groovy`. Replace it with real coverage when possible.
