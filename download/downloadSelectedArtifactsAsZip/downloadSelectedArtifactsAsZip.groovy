@@ -113,22 +113,6 @@ private List resolveEntries(List files, repositories, log) {
 
 // ── ZIP building ────────────────────────────────────────────────────────────
 
-private void streamZip(resp, List entries, List missing, int httpStatus, repositories, log) {
-    resp.setStatus(httpStatus)
-    resp.setContentType('application/zip')
-    resp.setHeader('Content-Disposition', 'attachment; filename="bundle.zip"')
-    if (missing) resp.setHeader('X-Bundle-Missing', toJson(missing))
-
-    def zos = new ZipOutputStream(resp.outputStream)
-    try {
-        writeEntries(zos, entries, repositories, log)
-        zos.finish()
-        resp.outputStream.flush()
-    } finally {
-        try { zos.close() } catch (ignored) {}
-    }
-}
-
 private byte[] buildZip(List entries, repositories, log) {
     def baos = new ByteArrayOutputStream()
     def zos  = new ZipOutputStream(baos)
